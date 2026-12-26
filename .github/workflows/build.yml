@@ -1,0 +1,28 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Flotari.xcodeproj -scheme Flotari -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee log.txt
+      - name: Erori
+        if: failure()
+        run: grep "error:" log.txt | sort -u
+      - run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Flotari.app Payload/
+          zip -r FitCoach.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FitCoach-ipa
+          path: FitCoach.ipa
